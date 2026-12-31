@@ -1,17 +1,19 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import UIKit.Style
+import Planck
 
 // EngineX Remote Pro — Authentic Denon Engine OS Booth Screen Lock (Day & Night Mode).
-// - Adapts automatically to Engine OS Day Mode (Light) and Night Mode (Dark), plus OLED Dim Mode.
-// - Crisp anti-aliased Canvas vector padlock + machined Denon Jog Platter LCD.
-// - Reliable single-tap local PIN keypad (z: 20 / z: 30 above backdrop shield).
+// Uses a modal QtQuick.Controls Popup parented to Overlay.overlay (same pattern as
+// official EngineX LiveShortcut.qml) so touches always reach the PIN button even when
+// locked directly from Engine OS's modal Control Center drawer.
 Item {
     id: lockRoot
     objectName: "EngineXRemotePro_ScreenLock"
-    anchors.fill: parent
-    z: 25000
-    visible: locked
+    width: 0
+    height: 0
+    visible: true
 
     property bool locked: false
     property bool dimMode: false
@@ -126,7 +128,18 @@ Item {
         updateClock()
         closePinModal()
         touchWarn = false
-        lockIconCanvas.requestPaint()
+        if (locked) {
+            try {
+                if (typeof PlanckGUI !== "undefined" && PlanckGUI.views && PlanckGUI.views.controlCenter) {
+                    if (typeof PlanckGUI.views.controlCenter.close === "function") PlanckGUI.views.controlCenter.close()
+                    else PlanckGUI.views.controlCenter.isOpen = false
+                }
+            } catch (e) {}
+            lockPopup.open()
+            lockIconCanvas.requestPaint()
+        } else {
+            lockPopup.close()
+        }
     }
     onIsLightChanged: lockIconCanvas.requestPaint()
     onTouchWarnChanged: lockIconCanvas.requestPaint()
@@ -160,25 +173,39 @@ Item {
         onTriggered: lockRoot.closePinModal()
     }
 
-    // Full-screen touch shield (z: 1 — never blocks higher-z PIN unlock controls)
-    Rectangle {
-        anchors.fill: parent
-        z: 1
-        color: lockRoot.bgBackdrop
-
-        MouseArea {
-            anchors.fill: parent
-            preventStealing: true
-            hoverEnabled: true
-            onPressed: function(mouse) {
-                mouse.accepted = true
-                if (!lockRoot.showPinPad) lockRoot.flashTouchWarning()
-            }
-            onReleased: function(mouse) { mouse.accepted = true }
-            onPositionChanged: function(mouse) { mouse.accepted = true }
-            onWheel: function(wheel) { wheel.accepted = true }
+    Popup {
+        id: lockPopup
+        objectName: "EngineXRemotePro_ScreenLockPopup"
+        parent: Overlay.overlay
+        x: 0
+        y: 0
+        width: parent ? parent.width : 1280
+        height: parent ? parent.height : 800
+        z: 25000
+        modal: true
+        focus: true
+        dim: false
+        padding: 0
+        margins: 0
+        closePolicy: Popup.NoAutoClose
+        background: Rectangle {
+            color: lockRoot.bgBackdrop
         }
-    }
+        contentItem: Item {
+            anchors.fill: parent
+
+            // Touch warning shield ONLY over the center area (never overlaps topBar or bottomDeckBar)
+            MouseArea {
+                z: 1
+                anchors.top: topBar.bottom
+                anchors.bottom: bottomDeckBar.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                onPressed: function(mouse) {
+                    mouse.accepted = true
+                    if (!lockRoot.showPinPad) lockRoot.flashTouchWarning()
+                }
+            }
 
     // =========================================================================
     // TOP DENON ENGINE OS STATUS BAR (z: 5)
@@ -200,7 +227,7 @@ Item {
             spacing: 14
 
             Rectangle {
-                width: 4; height: 24; radius: 2
+                Layout.preferredWidth: 4; Layout.preferredHeight: 24; radius: 2
                 color: lockRoot.touchWarn ? lockRoot.alertRed : lockRoot.engineGreen
             }
 
@@ -305,6 +332,8 @@ Item {
 
             Item {
                 Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: 296
+                Layout.preferredHeight: 296
                 width: 296
                 height: 296
 
@@ -376,6 +405,8 @@ Item {
                         Canvas {
                             id: lockIconCanvas
                             Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: 44
+                            Layout.preferredHeight: 44
                             width: 44
                             height: 44
                             antialiasing: true
@@ -513,13 +544,20 @@ Item {
         }
 
         RowLayout {
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: pinUnlockBtn.left
             anchors.leftMargin: 24
-            anchors.rightMargin: 24
+            anchors.rightMargin: 18
             spacing: 18
 
             Rectangle {
-                width: 54; height: 54; radius: 8
+                Layout.preferredWidth: 54
+                Layout.preferredHeight: 54
+                Layout.minimumWidth: 54
+                Layout.minimumHeight: 54
+                radius: 8
                 color: lockRoot.nowPlayingDeck > 0 ? lockRoot.deckAccentColor(lockRoot.nowPlayingDeck) : lockRoot.cardSurface
                 border.color: lockRoot.nowPlayingDeck > 0 ? lockRoot.deckAccentColor(lockRoot.nowPlayingDeck) : lockRoot.lineColor
                 border.width: 1
@@ -579,34 +617,46 @@ Item {
                 font.pixelSize: 24
                 font.bold: true
             }
+        }
+
+        // Anchored directly to bottomDeckBar (never inside RowLayout without Layout.preferredWidth)
+        Rectangle {
+            id: pinUnlockBtn
+            anchors.right: parent.right
+            anchors.rightMargin: 24
+            anchors.verticalCenter: parent.verticalCenter
+            width: 232
+            height: 62
+            radius: 10
+            z: 25
+            color: pinBtnArea.pressed ? lockRoot.keyPressed : lockRoot.keySurface
+            border.color: pinBtnArea.pressed ? lockRoot.engineGreen : lockRoot.lineColor
+            border.width: 1.5
 
             Rectangle {
-                width: 224; height: 58; radius: 10
-                color: pinBtnArea.pressed ? lockRoot.keyPressed : lockRoot.keySurface
-                border.color: pinBtnArea.pressed ? lockRoot.engineGreen : lockRoot.lineColor
-                border.width: 1.5
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 76; height: 3; radius: 1.5
+                color: lockRoot.engineGreen
+            }
 
-                Rectangle {
-                    anchors.top: parent.top
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: 72; height: 3; radius: 1.5
-                    color: lockRoot.engineGreen
-                }
+            Text {
+                anchors.centerIn: parent
+                text: "DESBLOQUEAR PIN"
+                color: lockRoot.textPrimary
+                font.family: Style.fontH3.family
+                font.pixelSize: 15
+                font.bold: true
+                font.letterSpacing: 1
+            }
 
-                Text {
-                    anchors.centerIn: parent
-                    text: "DESBLOQUEAR PIN"
-                    color: lockRoot.textPrimary
-                    font.family: Style.fontH3.family
-                    font.pixelSize: 15
-                    font.bold: true
-                    font.letterSpacing: 1
-                }
-
-                MouseArea {
-                    id: pinBtnArea
-                    anchors.fill: parent
-                    onClicked: lockRoot.openPinModal()
+            MouseArea {
+                id: pinBtnArea
+                anchors.fill: parent
+                preventStealing: true
+                onPressed: function(mouse) {
+                    mouse.accepted = true
+                    lockRoot.openPinModal()
                 }
             }
         }
@@ -667,12 +717,16 @@ Item {
                     }
                     Item { Layout.fillWidth: true }
                     Rectangle {
-                        width: 44; height: 44; radius: 8
+                        Layout.preferredWidth: 46
+                        Layout.preferredHeight: 46
+                        Layout.minimumWidth: 46
+                        Layout.minimumHeight: 46
+                        radius: 8
                         color: closePinArea.pressed ? lockRoot.keyPressed : lockRoot.keySurface
                         border.color: lockRoot.lineColor
                         border.width: 1
                         Text { anchors.centerIn: parent; text: "✕"; color: lockRoot.textPrimary; font.pixelSize: 20; font.bold: true }
-                        MouseArea { id: closePinArea; anchors.fill: parent; onClicked: lockRoot.closePinModal() }
+                        MouseArea { id: closePinArea; anchors.fill: parent; preventStealing: true; onClicked: lockRoot.closePinModal() }
                     }
                 }
 
@@ -683,7 +737,9 @@ Item {
                         model: 4
                         Rectangle {
                             Layout.fillWidth: true
-                            height: 54; radius: 8
+                            Layout.preferredHeight: 54
+                            Layout.minimumHeight: 54
+                            radius: 8
                             color: lockRoot.cardSurface
                             border.color: lockRoot.pinError !== ""
                                           ? lockRoot.alertRed
@@ -712,6 +768,8 @@ Item {
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
+                            Layout.minimumWidth: 96
+                            Layout.minimumHeight: 62
                             radius: 10
                             color: keyTouch.pressed ? lockRoot.engineGreen : lockRoot.keySurface
                             border.color: keyTouch.pressed ? lockRoot.engineGreen : lockRoot.lineColor
@@ -731,7 +789,9 @@ Item {
                             MouseArea {
                                 id: keyTouch
                                 anchors.fill: parent
-                                onClicked: {
+                                preventStealing: true
+                                onPressed: function(mouse) {
+                                    mouse.accepted = true
                                     if (modelData === "CLR") {
                                         lockRoot.enteredPin = ""
                                         lockRoot.pinError = ""
@@ -747,6 +807,8 @@ Item {
                     }
                 }
             }
+        }
+    }
         }
     }
 }

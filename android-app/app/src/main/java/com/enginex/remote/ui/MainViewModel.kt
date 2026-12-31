@@ -166,6 +166,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             while (true) {
                 delay(3500)
                 if (_ui.value.connected && _ui.value.modInstalled && !_ui.value.wsLive) {
+                    runCatching { api.refreshModAuth() }
                     runCatching { api.fetchRemoteState() }.onSuccess { st ->
                         _ui.update { it.copy(remote = st) }
                     }

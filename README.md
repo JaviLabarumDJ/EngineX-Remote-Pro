@@ -4,16 +4,23 @@
 
 ---
 
-## Downloads (Latest Release)
+## Downloads (Latest Release — v1.3.1 / APK v4.0.1)
 
-- **Android Companion App (APK):** [`EngineX-Remote-v4.0.0.apk`](https://github.com/JaviLabarumDJ/EngineX-Remote-Pro/releases/latest)
-- **EngineX OS Mod (Gen-1 & Gen-2 armhf — Prime 4, Prime 2, Prime Go, SC5000/6000, SC Live 4, Prime 4+):** [`enginex-remote-pro-1.3.0.tar.gz`](https://github.com/JaviLabarumDJ/EngineX-Remote-Pro/releases/latest)
+- **Android Companion App (APK):** [`EngineX-Remote-v4.0.1.apk`](https://github.com/JaviLabarumDJ/EngineX-Remote-Pro/releases/latest)
+- **EngineX OS Mod — 32-bit `armhf` (14 models):** [`enginex-remote-pro-1.3.1-armhf.tar.gz`](https://github.com/JaviLabarumDJ/EngineX-Remote-Pro/releases/latest)
+  - Gen-1: PRIME 4, PRIME 4+, PRIME 2, PRIME GO, SC5000, SC5000M, SC6000, SC6000M
+  - Gen-2 (`armhf`): SC LIVE 4, SC LIVE 2, Mixstream Pro, Mixstream Pro+, Mixstream Pro Go, PRIME GO+
+- **EngineX OS Mod — 64-bit `arm64` (2 models):** [`enginex-remote-pro-1.3.1-arm64.tar.gz`](https://github.com/JaviLabarumDJ/EngineX-Remote-Pro/releases/latest)
+  - Gen-2 (`aarch64`): PRIME 4 G2, RANE SYSTEM ONE
+
+> **Hardware verification note:** Physically tested end-to-end on a **Denon PRIME 4 (`JC11`, EngineX OS 5.4.0.5)**. Other EngineX OS 5.4.0+ models share the same QML/bridge architecture and matching `armhf`/`arm64` binaries, though smaller screens or 2-deck units have not yet been physically verified on hardware.
 
 ---
 
 ## Features
 
-### 1. Android Companion App (`EngineX Remote v4.0.0` — Kotlin + Jetpack Compose)
+### 1. Android Companion App (`EngineX Remote v4.0.1` — Kotlin + Jetpack Compose)
+- **Automatic Session Re-Login**: Seamlessly re-authenticates with your deck after a reboot or Wi-Fi drop (`HTTP 401` / WebSocket recovery) without requiring a manual disconnect/reconnect.
 - **Denon Prime 4 Hardware Aesthetic + 120 FPS Fluid Liquid Navigation**: curved Bezier liquid bottom bar synced live with horizontal swipe gestures (`HorizontalPager`) and reactive top ambient lighting matching the active deck's layer LED color.
 - **Stage, A/B, 4-Deck & Pro Mixer Modes**:
   - Rotating 33⅓ RPM **Denon Jog Platter** with radial track progress arc, live BPM, Key, and remaining time LCD.
@@ -29,9 +36,9 @@
 - **Integrated Web Console & RMX Studio**:
   - Built-in cookie-synced WebView switching between EngineX Web Console (`:8080`) and **RMX Studio LPD8 (`:17840`)**.
 
-### 2. EngineX OS Mod (`enginex-remote-pro` v1.3.0)
+### 2. EngineX OS Mod (`enginex-remote-pro` v1.3.1)
 - **Authentic Denon Engine OS Booth Screen Lock (`ScreenLockOverlay.qml`)**:
-  - Full-screen `Overlay.overlay` (`z: 25000`) touch shield blocking taps, drags, and Control Center swipes while you step away from the booth.
+  - Modal QtQuick.Controls `Popup` on `Overlay.overlay` (`z: 25000`, `Popup.NoAutoClose`) so touches always reach the PIN button cleanly even when locked directly from Engine OS's modal Control Center drawer.
   - Automatic **Day Mode (Light) / Night Mode (Dark)** theme adaptation using native `UIKit.Style` tokens, anti-aliased `Canvas` vector padlock, rotating Platter LCD, live Now Playing / Next Up bar, and reliable on-screen 4-digit PIN unlock.
   - **1-Tap `Bloquear Pantalla` Control Center Tile (`LockTile.qml`)** right next to the `Remote Pro` tile.
 - **Zero-impact Safety Design**:
@@ -44,8 +51,8 @@
 
 ## Quick Install
 
-1. Open your deck's **EngineX Web Console** (`http://<DECK_IP>:8080`) → **Mods** → Upload `enginex-remote-pro-1.3.0.tar.gz` → Enable **EngineX Remote Pro** → Restart Engine once.
-2. Install `EngineX-Remote-v4.0.0.apk` on your Android phone (Android 8.0+).
+1. Open your deck's **EngineX Web Console** (`http://<DECK_IP>:8080`) → **Mods** → Upload the matching archive for your deck (`enginex-remote-pro-1.3.1-armhf.tar.gz` or `enginex-remote-pro-1.3.1-arm64.tar.gz`) → Enable **EngineX Remote Pro** → Restart Engine once.
+2. Install `EngineX-Remote-v4.0.1.apk` on your Android phone (Android 8.0+).
 3. Open **EngineX Remote** → tap **BUSCAR** (auto-discovers your deck over Wi-Fi UDP `:17911`) → enter your EngineX Console Access Code (`XXXX-XXXX`).
 
 Or install both in one command from Linux/macOS:

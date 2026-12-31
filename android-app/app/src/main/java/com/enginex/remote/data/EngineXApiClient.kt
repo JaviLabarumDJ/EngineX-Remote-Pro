@@ -158,6 +158,32 @@ class EngineXApiClient {
         )
     }
 
+    /** Re-authenticates against both :17910 and :8080 using the stored accessCode (e.g. after a deck reboot). */
+    suspend fun refreshModAuth(): Boolean = withContext(Dispatchers.IO) {
+        if (host.isBlank() || accessCode.isBlank()) return@withContext false
+        var ok = false
+        runCatching {
+            val form = FormBody.Builder().add("token", accessCode).build()
+            http.newCall(Request.Builder().url("${webuiBase()}/login").post(form).build()).execute().close()
+        }
+        runCatching {
+            val body = JSONObject().put("token", accessCode).toString().toRequestBody(jsonType)
+            val req = Request.Builder().url("${modBase()}/api/v1/auth").post(body).build()
+            http.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val j = JSONObject(resp.body?.string() ?: "{}")
+                    if (j.optBoolean("ok", false)) {
+                        modToken = j.optString("sessionToken", accessCode)
+                        modAvailable = true
+                        ok = true
+                    }
+                }
+            }
+        }
+        if (!ok) modToken = ""
+        ok
+    }
+
     fun startWebSocket(
         onState: (FullRemoteState) -> Unit,
         onStatusChange: (Boolean) -> Unit
@@ -177,6 +203,9 @@ class EngineXApiClient {
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (response?.code == 401) {
+                    modToken = ""
+                }
                 onStatusChange(false)
             }
 
@@ -198,36 +227,39 @@ class EngineXApiClient {
             .header("X-EngineX-Token", tok)
     }
 
-    private suspend fun modGetJson(path: String): JSONObject = withContext(Dispatchers.IO) {
-        http.newCall(modReq(path).get().build()).execute().use { resp ->
-            val raw = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) {
-                val msg = runCatching { JSONObject(raw).optString("error") }.getOrNull().orEmpty()
-                throw IllegalStateException(msg.ifBlank { "HTTP ${resp.code}" })
+    private suspend fun modExecuteJson(buildReq: () -> Request): JSONObject = withContext(Dispatchers.IO) {
+        var attempt = 0
+        while (true) {
+            var retry = false
+            val result = http.newCall(buildReq()).execute().use { resp ->
+                val raw = resp.body?.string().orEmpty()
+                if (resp.code == 401 && attempt == 0 && accessCode.isNotBlank()) {
+                    retry = true
+                    null
+                } else if (!resp.isSuccessful) {
+                    val msg = runCatching { JSONObject(raw).optString("error") }.getOrNull().orEmpty()
+                    throw IllegalStateException(msg.ifBlank { "HTTP ${resp.code}" })
+                } else {
+                    JSONObject(raw.ifBlank { "{}" })
+                }
             }
-            JSONObject(raw.ifBlank { "{}" })
+            if (result != null) return@withContext result
+            if (!retry) throw IllegalStateException("HTTP 401")
+            attempt++
+            refreshModAuth()
         }
+        @Suppress("UNREACHABLE_CODE")
+        JSONObject()
     }
 
-    private suspend fun modPostJson(path: String, payload: JSONObject = JSONObject()): JSONObject = withContext(Dispatchers.IO) {
-        val body = payload.toString().toRequestBody(jsonType)
-        http.newCall(modReq(path).post(body).build()).execute().use { resp ->
-            val raw = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) {
-                val msg = runCatching { JSONObject(raw).optString("error") }.getOrNull().orEmpty()
-                throw IllegalStateException(msg.ifBlank { "HTTP ${resp.code}" })
-            }
-            JSONObject(raw.ifBlank { "{}" })
-        }
+    private suspend fun modGetJson(path: String): JSONObject = modExecuteJson { modReq(path).get().build() }
+
+    private suspend fun modPostJson(path: String, payload: JSONObject = JSONObject()): JSONObject {
+        val bodyStr = payload.toString()
+        return modExecuteJson { modReq(path).post(bodyStr.toRequestBody(jsonType)).build() }
     }
 
-    private suspend fun modDelete(path: String): JSONObject = withContext(Dispatchers.IO) {
-        http.newCall(modReq(path).delete().build()).execute().use { resp ->
-            val raw = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-            JSONObject(raw.ifBlank { "{}" })
-        }
-    }
+    private suspend fun modDelete(path: String): JSONObject = modExecuteJson { modReq(path).delete().build() }
 
     // --- Live State & Deck/Mixer Commands ---
 
