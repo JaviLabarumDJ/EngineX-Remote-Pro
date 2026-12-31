@@ -1,0 +1,10 @@
+android-app/.gradle/
+android-app/.idea/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+mod/bin/
+dist/
+*.apk
+*.tar.gz
+.DS_Store
